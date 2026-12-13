@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rectangular surfaces · 3D viewer</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172936;--muted:#5a6e78;--line:#d6dfe2;--teal:#086c69;--paper:#fff;--ui:Inter,"Segoe UI",Arial,sans-serif}
+html,body{height:100%;margin:0;color:var(--ink);background:#f5f8f9;font:14px var(--ui)}
+body{display:flex;flex-direction:column}
+header,.row,.group,.stats,.titlebar,button,.bar,.switches,.legend,.brand{display:flex;align-items:center}
+header{height:68px;flex-shrink:0;justify-content:space-between;padding:0 24px 0 22px;background:#fff;border-bottom:1px solid var(--line);gap:10px}
+.brand{font-size:20px;letter-spacing:-.65px;font-weight:650;gap:12px}
+.brand svg{height:36px;width:36px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(23px,2.1vw,32px);font-weight:620;letter-spacing:-.85px}
+h2{font-size:15px;letter-spacing:-.2px;font-weight:650}
+.row,.group{gap:10px}
+.row{justify-content:space-between}
+button,select,input,textarea{font:inherit;color:inherit;background:white;border:1px solid #cdd8dd;border-radius:8px;outline-offset:3px;outline-color:var(--teal)}
+button,select,input{min-height:36px;padding:7px 10px}
+button,select{cursor:pointer}
+button{gap:7px;justify-content:center;white-space:nowrap;font-weight:550;font-size:13px;transition:background .12s}
+button:hover{background:#edf5f5}
+button:active{transform:translateY(1px)}
+button svg, .btnicon{height:17px;width:17px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+button.flat{border-color:transparent;background:transparent}
+button.flat:hover{background:#edf5f5}
+button[aria-pressed=true]{color:var(--teal);background:#dff1ed;border-color:#a6d4ce}
+select{max-width:100%;font-size:13px}
+label,.label{font-size:13px;font-weight:550;display:block}
+small,.hint,.stats,.legend{font-size:12px;color:var(--muted);line-height:1.5}
+main{display:grid;grid-template-columns:324px 1fr;min-height:0;flex:1}
+aside{background:white;border-right:1px solid var(--line);overflow:auto;scrollbar-width:thin}
+section{padding:21px 22px}
+aside section+section{border-top:1px solid #e3eaec}
+#examples{width:100%;margin:13px 0 16px}
+textarea{width:100%;margin:7px 0 11px;background:#f6f9fa;padding:10px 12px;resize:vertical;min-height:80px;height:135px;font:13px/1.53 "SFMono-Regular",Consolas,"Liberation Mono",monospace;white-space:pre;tab-size:2}
+.code{font:12px ui-monospace,Consolas,monospace;color:#566c77}
+.grid{display:grid;grid-template-columns:1fr 1fr 1.06fr;gap:10px}
+.grid input,.grid select{margin-top:7px;width:100%;min-width:0;font:13px var(--ui);font-variant-numeric:tabular-nums;padding:7px}
+#draw{width:100%;font-size:14px;color:#fff;background:var(--teal);border:0;margin-top:16px;min-height:41px}
+#draw:hover{background:#055d5a}
+#error{color:#a03922;font-size:13px;line-height:1.4;margin-top:9px}
+#error:empty{display:none}
+#map{display:block;width:100%;height:clamp(145px,22vh,258px);margin:10px auto 5px}
+#map .tile{cursor:pointer}
+#map .tile:hover{fill-opacity:.75}
+.legend{gap:16px;justify-content:center}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:100%;border:1.6px solid #213846;display:inline-block;background:white}
+.dot.full{background:#213846}
+#stage{min-width:0;position:relative;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 48% 42%,#fff 4%,#f4f8f9 68%,#eef3f6)}
+#gl{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-3px}
+#gl:active{cursor:grabbing}
+.overlay{position:absolute;left:25px;right:25px;top:24px;pointer-events:none}
+.titlebar{align-items:flex-start;justify-content:space-between;gap:10px}
+.stats{gap:9px;flex-wrap:wrap;font-size:13px;margin-top:6px;font-variant-numeric:tabular-nums}
+.stats b{font-weight:400;color:#93a5ac}
+.switches,.bar,.picker{pointer-events:auto;background:rgba(255,255,255,.95);border:1px solid var(--line);border-radius:11px;box-shadow:0 3px 12px #243d5007}
+.switches{padding:11px 14px;gap:15px}
+.switches label{display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;white-space:nowrap}
+input[type=checkbox]{min-height:0;accent-color:var(--teal);margin:0;width:15px;height:15px;cursor:pointer}
+.picker{padding:8px 11px;margin-top:14px;display:inline-flex;align-items:center;gap:6px;font-size:12px}
+.picker select{min-height:23px;border:0;background:transparent;font:inherit;padding:0 2px;color:var(--teal);font-weight:600;max-width:155px}
+.control{position:absolute;bottom:22px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:11px;pointer-events:none}
+.bar{padding:8px;gap:9px;box-shadow:0 4px 17px #18354809}
+.bar label{font-size:12px;display:flex;align-items:center;gap:7px;color:var(--muted);margin-left:4px}
+.bar input{width:63px;font-size:13px;padding:5px 4px 5px 7px;min-height:34px;background:#f7f9fa;color:var(--ink);font-variant-numeric:tabular-nums}
+.bar button{min-height:34px;padding:7px 9px;border:0}
+.sep{height:24px;width:1px;background:var(--line)}
+#axis{width:90px;height:90px;position:absolute;bottom:22px;left:20px;pointer-events:none}
+#meshinfo{position:absolute;right:20px;bottom:21px;font:11px/1.6 ui-monospace,monospace;color:#5d7780;text-align:right;pointer-events:none}
+#fatal{position:absolute;top:42%;left:10%;right:10%;color:#933d30;text-align:center;pointer-events:none}
+dialog{max-width:min(515px,92vw);padding:24px;border:1px solid var(--line);border-radius:16px;color:var(--ink);box-shadow:0 14px 80px #15293633}
+dialog::backdrop{background:#233e4950}
+dialog p{margin:12px 0;line-height:1.54;font-size:14px}
+a{color:var(--teal)}
+.math{padding:14px;background:#f0f7f7;border-radius:9px;font:17px Georgia,serif;text-align:center}
+@media(min-width:1500px){main{grid-template-columns:356px 1fr}}
+@media(max-width:1180px){#meshinfo{display:none}.titlebar{flex-wrap:wrap}.switches{gap:10px;padding:9px}.overlay{left:18px;right:18px;top:18px}}
+@media(max-width:1040px){#axis{bottom:95px;left:5px;width:70px;height:70px}main{grid-template-columns:295px 1fr}section{padding:16px}.bar{gap:4px}.switches{gap:9px}.stats{font-size:12px}.bar button{padding:6px}}
+@media(max-height:770px){section{padding-top:15px;padding-bottom:15px}header{height:56px}textarea{height:106px}#examples{margin:8px 0 12px}#draw{margin-top:12px}#map{height:156px;margin:6px auto}.overlay{top:17px}.control{bottom:13px}}
+@media(max-width:820px){
+ body{height:auto}header{padding:0 13px;height:56px}.brand{font-size:17px;gap:7px}.brand svg{height:28px;width:28px}header .group{gap:3px}header button{padding:7px}header .textlabel{display:none}
+ main{display:flex;flex-direction:column-reverse}#stage{height:67svh;min-height:455px}aside{overflow:visible;border-right:0;border-top:1px solid var(--line);display:grid;grid-template-columns:1.2fr 1fr}aside section+section{border-top:0;border-left:1px solid var(--line)}.control .hint{display:none}.bar label{font-size:11px;gap:3px}.bar input{width:53px;padding:4px}.bar .textlabel{display:none}.bar{padding:6px;gap:4px}.control{bottom:12px}.overlay{top:14px;left:13px;right:13px}.picker{padding:5px 8px;margin-top:8px}.switches{padding:7px 9px}.stats{margin-top:3px;gap:6px}#axis{bottom:59px;width:63px;height:63px}.titlebar{gap:7px}
+}
+@media(max-width:580px){aside{display:block}aside section+section{border-top:1px solid var(--line)}.titlebar{display:block}.switches{display:inline-flex;margin-top:9px}.picker{margin-top:6px}.bar label{font-size:0}.bar label::before{content:attr(data-short);font-size:12px}.control{gap:6px}#map{height:240px}#stage{min-height:485px}#axis{width:55px;height:55px}}
+@media(max-width:415px){.switches{gap:7px;padding:7px}.switches label{font-size:11px;gap:4px}input[type=checkbox]{width:13px;height:13px}}
+@media(max-width:355px){.switches{flex-wrap:wrap}.brand{font-size:14px}.brand svg{display:none}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M3 24 L16 17 Q26 12 27 3 L37 15 Q36 24 24 29 L13 36Z" fill="#14877f"/><path d="M3 24 Q13 22 17 10 L27 3 Q25 15 16 19Z" fill="#65c8bd"/><path d="M13 36 Q18 24 28 20 L37 15 Q27 17 23 29Z" fill="#164a5b"/><path d="M8 30 Q18 26 22 21 T32 9M9 21 19 32M21 15 30 25" stroke="white" opacity=".8" stroke-width="1.25"/></svg>Rectangular surfaces</div>
+ <div class="group">
+  <button class="flat" id="help" title="Coordinates and controls" aria-label="Coordinates and controls"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.5 2.6C12 12.5 12 13 12 14m0 3h.01"/></svg><span class="textlabel">Guide</span></button>
+  <button id="png" title="Save a PNG image"><svg viewBox="0 0 24 24"><path d="M8 6l1-2h6l1 2h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="4"/></svg>PNG</button>
+  <button id="obj" title="Export the whole surface as a mesh"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span class="textlabel">Export</span> OBJ</button>
+ </div>
+</header>
+<main>
+<aside>
+ <section>
+  <div class="row"><h2>Input diagram</h2><span class="hint">T²</span></div>
+  <select id="examples" aria-label="Example diagram"></select>
+  <div class="row"><label for="rects">Rectangles</label><span class="code">[x₁, x₂, y₁, y₂]</span></div>
+  <textarea id="rects" spellcheck="false" autocorrect="off" autocomplete="off"></textarea>
+  <div class="grid">
+   <label>x period<input type="number" step="any" id="px" min="0"></label>
+   <label>y period<input type="number" step="any" id="py" min="0"></label>
+   <label>Mesh<select id="detail"><option value="5">Draft</option><option value="10">Coarse</option><option value="20">Medium</option><option value="36">Fine</option><option value="56">Ultra</option></select></label>
+  </div>
+  <button id="draw"><svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg>Draw surface</button>
+  <div id="error" role="alert"></div>
+ </section>
+ <section>
+  <div class="row"><h2>Torus diagram</h2><span id="count" class="hint"></span></div>
+  <svg id="map" viewBox="0 0 240 240" aria-label="Rectangles in the torus, with y increasing upward"></svg>
+  <div class="legend"><span><i class="dot"></i> Free vertex</span><span><i class="dot full"></i> Shared vertex</span></div>
+ </section>
+</aside>
+<div id="stage">
+ <canvas id="gl" tabindex="0" aria-label="3D surface. Drag or use arrow keys to rotate. Scroll to zoom."></canvas>
+ <div class="overlay">
+  <div class="titlebar">
+   <div><h1 id="name"></h1><div id="stats" class="stats"></div></div>
+   <div class="switches"><label><input id="boundary" type="checkbox" checked>Boundary</label><label><input id="seams" type="checkbox" checked>Seams</label><label><input id="colors" type="checkbox" checked>Tile colors</label><label title="Show the two binding circles in the stereographic chart"><input id="binding" type="checkbox">Binding</label></div>
+  </div>
+  <div class="picker"><select id="solo" aria-label="Isolate a tile"></select><div class="sep" style="height:16px"></div><select id="projection" title="Stereographic projection pole on the φ circle" aria-label="Projection pole"></select></div>
+ </div>
+ <svg id="axis" viewBox="0 0 100 100"></svg>
+ <div id="fatal" role="alert"></div>
+ <div class="control">
+  <div class="bar">
+   <label data-short="Az°">Azimuth °<input type="number" id="az" step="any"></label>
+   <label data-short="El°">Elevation °<input type="number" id="el" step="any"></label>
+   <div class="sep"></div>
+   <button id="spin" aria-pressed="false" title="Auto-rotate" aria-label="Auto-rotate"><svg viewBox="0 0 24 24"><path d="M4.6 15.4C2.9 14.5 2 13.3 2 12c0-2.8 4.5-5 10-5s10 2.2 10 5-4.5 5-10 5H8m3-3-3 3 3 3"/></svg></button>
+   <button id="reset" title="Reset rotation, zoom and pan" aria-label="Reset view"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3.3 10a9 9 0 1 1 1.4 7"/></svg><span class="textlabel">Reset</span></button>
+  </div>
+  <div class="hint">Drag to rotate &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; Shift-drag to pan</div>
+ </div>
+ <div id="meshinfo"></div>
+</div>
+</main>
+<dialog id="guide">
+ <div class="row"><h2>From the torus to ℝ³</h2><button class="flat" id="close">Close ✕</button></div>
+ <p>Each row gives two directed intervals, [x₁, x₂] × [y₁, y₂]. Coordinates increase to the right and up. An interval from 4 to 1 with period 5 runs through 0. For radians, use 6.283185307179586 on each axis.</p>
+ <p>Paste a list and choose <strong>Draw surface</strong> or press Ctrl/⌘ + Enter. The plot always shows the last accepted input. Click a rectangle on the left or use the tile menu to isolate a disk.</p>
+ <p>The harmonic function h is 1 on the vertical sides and 0 on the horizontal sides. Set θ = 2πx/Pₓ and φ = 2πy/Pᵧ.</p>
+ <div class="math">α = arctan √tan(πh/2)<br><br>S³ ∋ (cos α e<sup>iφ</sup>, sin α e<sup>iθ</sup>)</div>
+ <p>Each corner gives a complete arc as α goes from 0 to π/2. Dark curves trace the boundary and fine lines mark shared arcs. <strong>Binding</strong> shows the φ circle as the blue z-axis and the θ circle as an orange unit circle, as in Figure 8. The pole menu changes the stereographic projection. Try a different pole if one region looks too large.</p>
+ <p>Drag, use the arrow keys on the plot, or enter viewing angles in degrees. Pinch or scroll to zoom. Double-click to reset. PNG saves the current view. OBJ saves all tiles in ℝ³.</p>
+ <p class="hint">The triangles approximate curved disks. The viewer rounds input to 14 decimal places in turns. Increase mesh detail to check thin regions. See <a target="_blank" rel="noopener" href="https://arxiv.org/pdf/1606.03497#page=6">Dynnikov &amp; Prasolov, §2.3, Remark 2 and Definition 9</a>.</p>
+</dialog>
+<script>
+"use strict";
+const initial={"rectangles":[[0.0,1.0,0.0,1.0],[1.0,2.0,1.0,2.0],[2.0,3.0,2.0,3.0],[3.0,0.0,3.0,0.0]],"period":[4.0,4.0],"resolution":20,"pole":0.125,"azimuth":330.0,"elevation":25.0,"name":"Hopf band","mesh":null}, examples={"Hopf band": [4, [[0, 1, 0, 1], [1, 2, 1, 2], [2, 3, 2, 3], [3, 0, 3, 0]]], "Trefoil Seifert surface": [7, [[3, 4, 2, 4], [1, 3, 4, 5], [6, 1, 5, 6], [4, 6, 6, 0], [2, 4, 0, 1], [1, 2, 1, 3], [4, 0, 1, 2], [5, 1, 3, 4]]], "One disk": [8, [[1, 4, 2, 5]]], "Two joined disks": [5, [[0, 2, 0, 2], [2, 4, 2, 4]]], "Crossing rectangles": [8, [[1, 7, 3, 5], [3, 5, 1, 7]]], "M\u00f6bius band": [3, [[0, 1, 0, 1], [1, 2, 1, 2], [2, 0, 2, 0]]], "Trefoil boundary \u00b7 M\u00f6bius band": [5, [[0, 1, 0, 1], [1, 2, 1, 2], [2, 3, 2, 3], [3, 4, 3, 4], [4, 0, 4, 0]]], "Sphere": [2, [[0, 1, 0, 1], [1, 0, 1, 0]]], "Torus": [4, [[0, 1, 0, 1], [0, 1, 2, 3], [1, 2, 1, 2], [1, 2, 3, 0], [2, 3, 0, 1], [2, 3, 2, 3], [3, 0, 1, 2], [3, 0, 3, 0]]]};
+const $=id=>document.getElementById(id);
+const {PI, sin, cos, tan, exp, expm1, sqrt, abs, atan2, log, min, max, hypot, round}=Math;
+const TAU=2*PI, rad=PI/180, mod=(x,n)=>((x%n)+n)%n;
+const palette=['#219b98','#487bc1','#e99a5c','#8470bb','#62b2cd','#da7582','#70a875','#b77bb1'];
+const col=i=>palette[i%palette.length];
+const rgb=s=>[1,3,5].map(i=>parseInt(s.substr(i,2),16)/255);
+const uid=(n,s)=>{let o=new Option(s,n);return o};
+function relation(a,b,c,d,n){
+  const l=mod(b-a,n),s=mod(c-a,n),e=s+mod(d-c,n);
+  if(s>l&&e<n)return 0;
+  if(s>=l&&e<=n)return 1;
+  if(s>0&&e<l)return 2;
+  if(s>l&&e>n+l)return 3;
+  return 4;
+}
+function diagram(input,px,py){
+  if(![px,py].every(p=>Number.isFinite(p)&&p>0))throw Error('Both periods must be positive.');
+  if(!Array.isArray(input)||!input.length||!input.every(r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite)))throw Error('Enter a list of rectangles, each with four numbers.');
+  if(input.some(r=>r.some((v,k)=>abs(v)>(k<2?px:py)*1e14)))throw Error('Reduce coordinates modulo the period before entering large values.');
+  const turns=input.map(r=>r.map((v,k)=>mod(round((v/(k<2?px:py)%1)*1e14),1e14)/1e14));
+  const levels=i=>Array.from(new Set(turns.flatMap(r=>r.slice(i,i+2)))).sort((a,b)=>a-b);
+  const x=levels(0), y=levels(2), edges=new Map();
+  const rows=turns.map(r=>r.map((z,k)=>(k<2?x:y).indexOf(z)));
+  rows.forEach(([a,b,c,d],i)=>{
+    if(a===b||c===d) throw Error('Rectangle '+(i+1)+' has coincident endpoints modulo the period.');
+    for(const xx of [a,b]) for(const yy of [c,d]){
+      const key=xx+','+yy;
+      if(!edges.has(key))edges.set(key,{x:xx,y:yy,tiles:[]});
+      edges.get(key).tiles.push(i);
+    }
+    for(let j=0;j<i;j++){
+      const [e,f,g,h]=rows[j], X=relation(a,b,e,f,x.length), Y=relation(c,d,g,h,y.length);
+      if(X&&Y&&!(X===1&&Y===1||X===2&&Y===3||X===3&&Y===2))
+        throw Error('Rectangles '+(j+1)+' and '+(i+1)+' are incompatible (Definition 1).');
+    }
+  });
+  const adj=rows.map(()=>[]),signs=rows.map(()=>0),free=new Map();
+  for(const arc of edges.values()){
+    const [a,b]=arc.tiles;
+    if(b!==undefined){adj[a].push(b);adj[b].push(a);continue}
+    const u='x'+arc.x,v='y'+arc.y;
+    for(const [p,q] of [[u,v],[v,u]]){
+      if(!free.has(p))free.set(p,[]);
+      free.get(p).push(q);
+      if(free.get(p).length>2)throw Error('More than two free vertices on '+p[0]+' = '+fmt(p[0]==='x'?px*x[+p.slice(1)]:py*y[+p.slice(1)])+'.');
+    }
+  }
+  for(const neighbors of adj)neighbors.sort((a,b)=>a-b);
+  let orientable=true,components=0,loops=0;
+  for(let i=0;i<rows.length;i++)if(!signs[i]){
+    signs[i]=1;components++;
+    const stack=[i];
+    while(stack.length){let k=stack.pop();for(let j of adj[k]){
+      if(!signs[j]){signs[j]=-signs[k];stack.push(j)}
+      else if(signs[j]===signs[k])orientable=false;
+    }}
+  }
+  const seen=new Set();
+  for(const p of free.keys())if(!seen.has(p)){
+    loops++;const stack=[p];seen.add(p);
+    while(stack.length)for(const j of free.get(stack.pop()))if(!seen.has(j)){seen.add(j);stack.push(j)}
+  }
+  const gaps=y.map((t,i)=>{const len=(y[i+1]??y[0]+1)-t;return {p:(t+len/2)%1,len}});
+  let best=gaps.reduce((b,g)=>g.len>b.len+1e-13?g:b);
+  return {x,y,rows,edges,signs,orientable,components,loops,chi:x.length+y.length-edges.size+rows.length,
+          pole:best.p, gaps, px,py,input,turns};
+}
+// Same paired harmonic image series as in the Python module. H and K sum to pi/2.
+function angles(x,y,a,b){
+  if(a<b){const [H,K]=angles(y,x,b,a);return [K,H]}
+  const L=PI*a/b,u=PI*x/b,t=sin(PI*y/b),A=2*exp(-u)*t,B=-expm1(-2*u);
+  let corr=0;
+  for(let k=1;(k-.5)*L<=40;k++){
+    const d=k*L,q=exp(-2*d);
+    corr+=(k%2?1:-1)*atan2(2*t*exp(u-d)*(1+q)*B,expm1(2*(u-d))*expm1(-2*(d+u))+4*q*t*t);
+  }
+  return [atan2(A,B)+corr,atan2(B,A)-corr];
+}
+function corner(a,b,n){
+  const out=[],m=min(a,b);
+  for(let i=0;i<=n;i++)for(let j=0;j<=2*n;j++){
+    const t=j*PI/(4*n),r=i/n;
+    const v=min(j,2*n-j)/n;
+    const g=(1-r)*tan(v*PI/4)**2 + r*v*v*(2-v);
+    const sx=r*(j<=n?1:g),sy=r*(j>=n?1:g);
+    const x=m*sx*exp(log(a/m)*sx)/2,y=m*sy*exp(log(b/m)*sy)/2;
+    let C=cos(t),S=sin(t);
+    if(j===0){C=1;S=0}
+    else if(j===2*n){C=0;S=1}
+    else if(i!==0){
+      const [H,K]=angles(x,y,a,b);
+      C=sqrt(max(0,sin(K)));S=sqrt(max(0,sin(H)));
+      const d=hypot(C,S);C/=d;S/=d;
+    }
+    out.push([x,y,C,S]);
+  }
+  return out;
+}
+function generate(D,n){
+  const J=2*n, stride=J+1, num=D.rows.length, fpt=8*n*(J-1);
+  const points=new Float64Array(num*(8*n*n+1)*4),faces=new Uint32Array(3*fpt*num);
+  const binding=new Map();
+  let nv=0,nf=0;
+  D.rows.forEach(([l,h,d,u],tile)=>{
+    const a=mod(D.x[h]-D.x[l],1)*TAU,b=mod(D.y[u]-D.y[d],1)*TAU;
+    const data=corner(a,b,n),mid=new Map();
+    for(let sx=0;sx<2;sx++)for(let sy=0;sy<2;sy++){
+      const I=sx?h:l,B=sy?u:d,tx=1-2*sx,ty=1-2*sy,theta=TAU*D.x[I],phi=TAU*D.y[B];
+      const edge=D.edges.get(I+','+B), flip=D.signs[tile]*tx*ty<0;
+      const ids=new Uint32Array((n+1)*stride);
+      for(let i=0;i<=n;i++)for(let j=0;j<=J;j++){
+        const w=i*stride+j;
+        const key=j===0?'y'+B:j===J?'x'+I:null;
+        const center=i===n?(j<n?'y'+B+','+j:j>n?'x'+I+','+j:'center'):null;
+        let id=key!==null?binding.get(key):i===0?edge.path?.[j]:center!==null?mid.get(center):undefined;
+        if(id===undefined){
+          const [dx,dy,C,S]=data[w],x=theta+tx*dx,y=phi+ty*dy;
+          id=nv++;points.set([C*cos(y),C*sin(y),S*cos(x),S*sin(x)],4*id);
+          if(key!==null)binding.set(key,id);
+          else if(center!==null)mid.set(center,id);
+        }
+        ids[w]=id;
+      }
+      edge.path=ids.slice(0,stride);
+      function tri(a,b,c){
+        if(a===b||b===c||a===c)return;
+        faces[nf++]=flip?c:a;faces[nf++]=b;faces[nf++]=flip?a:c;
+      }
+      for(let i=0;i<n;i++)for(let j=0;j<J;j++){
+        const k=i*stride+j,A=ids[k],B=ids[k+stride],C=ids[k+1],E=ids[k+stride+1];
+        if(j<n){tri(A,B,C);tri(C,B,E)}else{tri(A,B,E);tri(A,E,C)}
+      }
+    }
+  });
+  return {points:points.subarray(0,nv*4),faces,fpt,n};
+}
+function fromPython(D,n,data){
+  function read(str,Type){
+    const s=atob(str),a=new Uint8Array(s.length);
+    for(let i=0;i<a.length;i++)a[i]=s.charCodeAt(i);
+    return new Type(a.buffer);
+  }
+  const edges=read(data[2],Uint32Array);
+  let k=0;
+  for(const e of D.edges.values()){e.path=edges.subarray(k,k+2*n+1);k+=2*n+1}
+  return {points:read(data[0],Float64Array),faces:read(data[1],Uint32Array),fpt:8*n*(2*n-1),n};
+}
+function project(points,angle){
+  const c=cos(angle),s=sin(angle),P=new Float64Array(points.length/4*3);
+  for(let i=0,j=0;i<points.length;i+=4,j+=3){
+    const [u,v,w,z]=[points[i],points[i+1],points[i+2],points[i+3]];
+    const d=((u-c)**2+(v-s)**2+w*w+z*z)/2;
+    P[j]=w/d;P[j+1]=z/d;P[j+2]=(c*v-s*u)/d;
+  }
+  return P;
+}
+// Orthographic camera and two-sided WebGL rendering.
+const cv=$('gl'),gl=cv.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:true});
+if(!gl){$('fatal').textContent='This viewer requires WebGL 2. Open the downloaded file in a browser with hardware acceleration enabled.'}
+const baseVS=`#version 300 es
+uniform mat3 view;
+uniform vec3 center;
+uniform vec3 scale;
+uniform vec2 offset;
+vec3 camera(vec3 p){
+  return (view*(p-center))*scale + vec3(offset,0.);
+}
+`;
+const meshVS=baseVS+`
+layout(location=0) in vec3 p;
+layout(location=1) in vec3 normal;
+out vec3 N;
+void main(){
+  N=view*normal;
+  gl_Position=vec4(camera(p),1.);
+}`;
+const meshFS=`#version 300 es
+precision highp float;
+in vec3 N;
+uniform vec3 color;
+out vec4 fragColor;
+void main(){
+  vec3 n=normalize(N);
+  if(n.z<0.) n=-n;
+  vec3 light=normalize(vec3(-.44,.68,.79));
+  vec3 fill=normalize(vec3(.69,-.38,.46));
+  float warm=pow(max(0.,dot(n,normalize(light+vec3(0.,0.,1.)))),27.);
+  float soft=pow(max(0.,dot(n,normalize(fill+vec3(0.,0.,1.)))),12.);
+  float rim=pow(1.-abs(n.z),2.6);
+  float illumination=.57+.48*max(0.,dot(n,light))+.22*max(0.,dot(n,fill));
+  vec3 base=color*illumination+vec3(.055,.058,.068)*(.25+.75*n.z);
+  fragColor=vec4(base+warm*.19+soft*.07+rim*vec3(.09,.12,.14),1.);
+}`;
+const lineVS=baseVS+`
+layout(location=0) in vec3 a;
+layout(location=1) in vec3 b;
+layout(location=2) in vec2 side;
+uniform vec2 pixel;
+uniform float width;
+out float across;
+void main(){
+  vec3 A=camera(a),B=camera(b);
+  vec2 dir=(B.xy-A.xy)/pixel;
+  dir/=max(length(dir),.000001);
+  vec2 normal=vec2(-dir.y,dir.x);
+  vec3 p=mix(A,B,side.x);
+  p.xy+=pixel*(normal*side.y*width+dir*(side.x-.5)*width*.9);
+  p.z-=.0002 + .75 * width * pixel.y * abs(scale.z) / scale.y;
+  gl_Position=vec4(p,1.);
+  across=side.y;
+}`;
+const lineFS=`#version 300 es
+precision highp float;
+out vec4 fragColor;
+in float across;
+uniform vec3 color;
+void main(){fragColor=vec4(color,1.-smoothstep(.72,1.,abs(across)));}`;
+function program(vs,fs){
+  const prog=gl.createProgram();
+  for(const [kind,text] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
+    const sh=gl.createShader(kind);gl.shaderSource(sh,text);gl.compileShader(sh);
+    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(prog,sh);gl.deleteShader(sh);
+  }
+  gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
+  const loc={};for(const key of ['view','center','scale','offset','pixel','width','color'])loc[key]=gl.getUniformLocation(prog,key);
+  return {prog,loc};
+}
+let meshProg,lineProg;
+if(gl){meshProg=program(meshVS,meshFS);lineProg=program(lineVS,lineFS)}
+function upload(data,sizes){
+  const vao=gl.createVertexArray(),buf=gl.createBuffer();
+  gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+  const bytes=sizes.reduce((a,b)=>a+b)*4;
+  let offset=0;
+  sizes.forEach((s,i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,s,gl.FLOAT,false,bytes,offset);offset+=s*4});
+  gl.bindVertexArray(null);return {vao,buf};
+}
+const cam={az:initial.azimuth,el:initial.elevation,zoom:1,dx:0,dy:0};
+let D,M,P,solo=-1,center=[0,0,0],radius=1,triGPU,arcGPU,lines=[],spin=false;
+const fmt=x=>Number(x.toPrecision(6)).toString();
+function fillGeometry(){
+  P=project(M.points,D.pole*TAU);
+  if(!gl)return;
+  for(const obj of [triGPU,arcGPU])if(obj){gl.deleteVertexArray(obj.vao);gl.deleteBuffer(obj.buf)}
+  // Accumulate consistently aligned normals at shared vertices. On a
+  // nonorientable component, correct the sign separately for each face.
+  const F=M.faces,N=new Float64Array(P.length),T=new Float32Array(6*F.length);
+  for(let i=0;i<F.length;i+=3){
+    const a=3*F[i],b=3*F[i+1],c=3*F[i+2];
+    const ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2];
+    const vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2];
+    const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+    const area=hypot(nx,ny,nz)||1;
+    const uv=ux*vx+uy*vy+uz*vz;
+    const aa=atan2(area,uv),ab=atan2(area,ux*ux+uy*uy+uz*uz-uv);
+    for(let j=i;j<i+3;j++){
+      const v=3*F[j], sign=(!D.orientable&&nx*N[v]+ny*N[v+1]+nz*N[v+2]<0)?-1:1;
+      const weight=sign*(j===i?aa:j===i+1?ab:max(0,PI-aa-ab))/area;
+      N[v]+=weight*nx;N[v+1]+=weight*ny;N[v+2]+=weight*nz;
+      T[6*j+3]=sign;
+    }
+  }
+  for(let i=0;i<F.length;i++){
+    const v=F[i]*3, k=i*6;
+    const den=T[k+3]/(hypot(N[v],N[v+1],N[v+2])||1);
+    for(let j=0;j<3;j++){T[k+j]=P[v+j];T[k+3+j]=N[v+j]*den}
+  }
+  triGPU=upload(T,[3,3]);
+  const L=new Float32Array((D.edges.size*2*M.n+257)*6*8);
+  lines=[];let k=0;
+  for(const e of D.edges.values()){
+    const start=k/8;
+    for(let j=0;j<e.path.length-1;j++){
+      const a=3*e.path[j],b=3*e.path[j+1];
+      for(const [s,t] of [[0,1],[0,-1],[1,-1],[0,1],[1,-1],[1,1]]){
+        L.set([P[a],P[a+1],P[a+2],P[b],P[b+1],P[b+2],s,t],k);k+=8;
+      }
+    }
+    lines.push({start,count:k/8-start,tiles:e.tiles});
+  }
+  // Under this projection the two binding circles become the z axis
+  // (through the removed pole) and the unit circle in the xy plane.
+  let height=1.4;
+  for(let i=2;i<P.length;i+=3)height=max(height,abs(P[i])*1.15);
+  for(let j=0;j<=256;j++){
+    const a=TAU*j/256,b=TAU*(j+1)/256;
+    const A=j===256?[0,0,-height]:[cos(a),sin(a),0];
+    const B=j===256?[0,0,height]:[cos(b),sin(b),0];
+    for(const [s,t] of [[0,1],[0,-1],[1,-1],[0,1],[1,-1],[1,1]]){
+      L.set([...A,...B,s,t],k);k+=8;
+    }
+  }
+  arcGPU=upload(L,[3,3,2]);
+  arcGPU.guides=k/8-257*6;
+}
+function fit(){
+  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  const start=solo<0?0:solo*M.fpt*3,end=solo<0?M.faces.length:start+M.fpt*3;
+  for(let i=start;i<end;i++){
+    const k=3*M.faces[i];for(let j=0;j<3;j++){lo[j]=min(lo[j],P[k+j]);hi[j]=max(hi[j],P[k+j])}
+  }
+  center=lo.map((x,j)=>(x+hi[j])/2);radius=0;
+  for(let i=start;i<end;i++){
+    const k=3*M.faces[i];
+    radius=max(radius,hypot(P[k]-center[0],P[k+1]-center[1],P[k+2]-center[2]));
+  }
+  radius=radius||1;
+  cam.dx=0;cam.dy=0;cam.zoom=1;
+}
+function render(){
+  if(!gl||!M)return;
+  const w=cv.clientWidth,h=cv.clientHeight,pr=min(window.devicePixelRatio||1,2);
+  if(w*h===0)return;
+  if(cv.width!==round(w*pr)||cv.height!==round(h*pr)){cv.width=round(w*pr);cv.height=round(h*pr)}
+  gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);
+  const a=cam.az*rad,e=cam.el*rad;
+  const view=[-sin(a),-cos(a)*sin(e),cos(a)*cos(e),cos(a),-sin(a)*sin(e),sin(a)*cos(e),0,cos(e),sin(e)];
+  const marginTop=document.querySelector('.overlay').getBoundingClientRect().bottom-cv.getBoundingClientRect().top;
+  const marginBottom=h-(document.querySelector('.control').getBoundingClientRect().top-cv.getBoundingClientRect().top);
+  const dim=max(120,min(w-48,h-marginTop-marginBottom-14)),size=dim*cam.zoom/radius;
+  const scale=[size/w,size/h,-.84/radius];
+  const off=[2*cam.dx/w,(marginBottom-marginTop-2*cam.dy)/h];
+  function use(shader,gpu){
+    const {prog,loc}=shader;gl.useProgram(prog);gl.bindVertexArray(gpu.vao);
+    gl.uniformMatrix3fv(loc.view,false,view);gl.uniform3fv(loc.center,center);
+    gl.uniform3fv(loc.scale,scale);gl.uniform2fv(loc.offset,off);
+  }
+  use(meshProg,triGPU);
+  const linkOnly=solo===-2;
+  if(!linkOnly)for(let i=0;i<D.rows.length;i++){
+    if(solo>=0&&solo!==i)continue;
+    gl.uniform3fv(meshProg.loc.color,rgb(col($('colors').checked?i:0)));
+    gl.drawArrays(gl.TRIANGLES,3*M.fpt*i,3*M.fpt);
+  }
+  use(lineProg,arcGPU);gl.uniform2f(lineProg.loc.pixel,2/w,2/h);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  for(const l of lines){
+    if(solo>=0&&!l.tiles.includes(solo))continue;
+    const free=l.tiles.length===1;
+    if(linkOnly?!free:!$(free?'boundary':'seams').checked)continue;
+    gl.uniform1f(lineProg.loc.width,linkOnly?2.65:free?1.95:.9);
+    gl.uniform3fv(lineProg.loc.color,rgb(free?'#102638':'#254553'));
+    gl.drawArrays(gl.TRIANGLES,l.start,l.count);
+  }
+  if($('binding').checked){
+    gl.uniform1f(lineProg.loc.width,1.05);
+    gl.uniform3fv(lineProg.loc.color,rgb('#ad663a'));
+    gl.drawArrays(gl.TRIANGLES,arcGPU.guides,256*6);
+    gl.uniform3fv(lineProg.loc.color,rgb('#40608a'));
+    gl.drawArrays(gl.TRIANGLES,arcGPU.guides+256*6,6);
+  }
+  gl.disable(gl.BLEND);gl.bindVertexArray(null);
+  const axes=['x','y','z'].map((l,k)=>{
+    const x=view[3*k],y=-view[3*k+1],color=['#c66d58','#278674','#507fba'][k];
+    return {z:view[3*k+2],svg:`<g stroke="${color}" stroke-width="2.2"><path d="M50 50L${50+30*x} ${50+30*y}"/><circle fill="${color}" cx="${50+30*x}" cy="${50+30*y}" r="2"/></g><text text-anchor="middle" fill="${color}" x="${50+42*x}" y="${55+42*y}" font-size="15" font-weight="600">${l}</text>`};
+  });
+  $('axis').innerHTML=axes.sort((a,b)=>a.z-b.z).map(v=>v.svg).join('')+'<circle cx="50" cy="50" r="3" fill="#46606b"/>';
+}
+function torus(){
+  const s=200,X=x=>20+s*x,Y=y=>220-s*y;
+  const cut=(a,b)=>a<b?[[a,b]]:[[a,1],[0,b]];
+  let svg='<rect x="20" y="20" width="200" height="200" fill="#f7fafb" stroke="#90a5ad" stroke-width="1.25"/>';
+  for(const x of D.x)svg+=`<path d="M${X(x)} 20v200" fill="none" stroke="#d3dfe2" stroke-dasharray="3,3"/>`;
+  for(const y of D.y)svg+=`<path d="M20 ${Y(y)}h200" fill="none" stroke="#d3dfe2" stroke-dasharray="3,3"/>`;
+  D.turns.map(([a,b,c,d],i)=>({a,b,c,d,i,w:mod(b-a,1)})).sort((a,b)=>b.w-a.w).forEach(({a,b,c,d,i})=>{
+    const color=col($('colors').checked?i:0);
+    for(let [x0,x1] of cut(a,b))for(let [y0,y1] of cut(c,d)){
+      if(x0===x1||y0===y1)continue;
+      svg+=`<rect class="tile" data-tile="${i}" x="${X(x0)}" y="${Y(y1)}" width="${(x1-x0)*s}" height="${(y1-y0)*s}" fill="${color}" fill-opacity="${solo===i?.85:solo>=0?.12:.49}" stroke="${color}" stroke-width="1.7"><title>Tile ${i+1} · [${D.input[i].join(', ')}]</title></rect>`;
+    }
+  });
+  for(const edge of D.edges.values()){
+    const x=D.x[edge.x],y=D.y[edge.y];
+    for(const a of x===0?[0,1]:[x])for(const b of y===0?[0,1]:[y]){
+      svg+=`<circle cx="${X(a)}" cy="${Y(b)}" r="${D.edges.size>60?2.3:4.15}" fill="${edge.tiles.length===1?'white':'#1c3443'}" stroke="#1c3443" stroke-width="1.7" pointer-events="none"/>`;
+    }
+  }
+  const lab=(x,y,t,align='middle')=>`<text x="${x}" y="${y}" text-anchor="${align}" fill="#506c78" font-size="12">${t}</text>`;
+  svg+=lab(12,234,0)+lab(220,236,fmt(D.px))+lab(16,16,fmt(D.py))+lab(118,235,'x →')+lab(8,117,'y')+lab(8,103,'↑');
+  $('map').innerHTML=svg;
+}
+function redraw(){torus();render()}
+function syncAngles(){
+  $('az').value=round(cam.az*10)/10;
+  $('el').value=round(cam.el*10)/10;
+}
+function setSpin(b){spin=b;$('spin').setAttribute('aria-pressed',String(b))}
+function reset(){
+  setSpin(false);cam.az=initial.azimuth;cam.el=initial.elevation;syncAngles();fit();render();
+}
+function selectTile(i){
+  solo=i;$('solo').value=i;
+  $('boundary').disabled=$('seams').disabled=i===-2;
+  if(i>=0)$('meshinfo').innerHTML='Tile '+(i+1)+'<br>'+M.fpt.toLocaleString('en')+' triangles';
+  else if(i===-2)$('meshinfo').textContent='Boundary link';
+  else $('meshinfo').innerHTML=(P.length/3).toLocaleString('en')+' vertices<br>'+(M.faces.length/3).toLocaleString('en')+' triangles';
+  fit();redraw();
+}
+function update(Dnew,n,title,data=null,pole=null){
+  let target=8*n*(2*n-1)*Dnew.rows.length;
+  if(target>4000000)throw Error('Over four million triangles. Choose a coarser mesh for this diagram.');
+  if(pole!==null)Dnew.pole=pole;
+  const fresh=data?fromPython(Dnew,n,data):generate(Dnew,n);
+  D=Dnew;M=fresh;solo=-1;
+  $('name').textContent=title;
+  $('count').textContent=D.rows.length+' tile'+(D.rows.length===1?'':'s');
+  const b=D.loops===0?'Closed':D.loops===1?'1 boundary component':D.loops+' boundary components';
+  $('stats').innerHTML=['χ = '+D.chi,b,D.orientable?'Orientable':'Nonorientable',...(D.components>1?[D.components+' surfaces']:[])].join('<b>·</b>');
+  $('solo').replaceChildren(uid(-1,'All tiles'));
+  if(D.loops)$('solo').add(uid(-2,'Boundary only'));
+  D.input.forEach((r,i)=>$('solo').add(uid(i,'Tile '+(i+1)+'  ·  ['+r.join(', ')+']')));
+  $('projection').replaceChildren();
+  const gaps=D.gaps.slice();
+  if(!gaps.some(g=>abs(g.p-D.pole)<1e-12))gaps.unshift({p:D.pole});
+  for(const g of gaps){
+    const opt=uid(g.p,'Pole y = '+fmt(g.p*D.py));
+    if(abs(g.p-D.pole)<1e-12)opt.selected=true;
+    $('projection').add(opt);
+  }
+  $('error').textContent='';fillGeometry();selectTile(-1);setSpin(false);
+  if(!gl)return;
+  if(gl.getError()!==gl.NO_ERROR)$('fatal').textContent='Graphics error. Try a coarser mesh.';
+  else $('fatal').textContent='';
+}
+function parseRects(){
+  try{return JSON.parse($('rects').value.replace(/,\s*\]/g,']').replace(/([\[,\s-])\.(?=\d)/g,'$10.').replace(/(\d)\.(?=[,\]\s])/g,'$1.0'))}
+  catch(e){throw Error('Check the brackets and commas. Try [[0, 1, 0, 1], [1, 2, 1, 2]].')}
+}
+function draw(){
+  try{
+    const R=parseRects(),px=+$('px').value,py=+$('py').value,n=+$('detail').value;
+    const current=$('examples').value;
+    const keep=D&&px===D.px&&py===D.py&&JSON.stringify(R)===JSON.stringify(D.input);
+    update(diagram(R,px,py),n,current||'Custom diagram',null,keep?D.pole:null);
+  }catch(e){$('error').textContent=e.message}
+}
+function populate(R,px,py,n){
+  $('rects').value='['+R.map(row=>'['+row.join(', ')+']').join(',\n ')+']';
+  $('px').value=px;$('py').value=py;
+  if(!Array.from($('detail').options).some(o=>+o.value===n))$('detail').add(uid(n,'n = '+n));
+  $('detail').value=n;
+}
+for(const title of Object.keys(examples))$('examples').add(uid(title,title));
+$('examples').add(uid('','Custom diagram'));
+$('examples').onchange=()=>{
+  const ex=examples[$('examples').value];if(!ex)return;
+  populate(ex[1],ex[0],ex[0],+$('detail').value);draw();reset();
+};
+for(const id of ['rects','px','py'])$(id).oninput=()=>{$('examples').value=''};
+$('draw').onclick=draw;
+$('rects').onkeydown=ev=>{if(ev.key==='Enter'&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();draw()}};
+$('solo').onchange=()=>selectTile(+$('solo').value);
+$('map').onclick=ev=>{const t=ev.target.dataset.tile;if(t!==undefined)selectTile(solo===+t?-1:+t)};
+$('projection').onchange=()=>{D.pole=+$('projection').value;fillGeometry();fit();render()};
+for(const id of ['boundary','colors','seams','binding'])$(id).onchange=redraw;
+$('help').onclick=()=>$('guide').showModal();$('close').onclick=()=>$('guide').close();
+$('reset').onclick=reset;
+$('spin').onclick=()=>{
+  setSpin(!spin);let last=performance.now();
+  function frame(t){
+    if(!spin)return;
+    cam.az=mod(cam.az+min(t-last,70)*.022,360);last=t;
+    syncAngles();render();requestAnimationFrame(frame);
+  }
+  if(spin)requestAnimationFrame(frame);
+};
+for(const id of ['az','el']){
+  $(id).oninput=()=>{
+    if(!Number.isFinite($(id).valueAsNumber))return;
+    setSpin(false);cam[id]=$(id).valueAsNumber;render();
+  };
+  $(id).onchange=()=>{if(!Number.isFinite($(id).valueAsNumber))syncAngles()};
+}
+function rotate(dx,dy){cam.az=mod(cam.az-dx,360);cam.el=mod(cam.el+dy+180,360)-180;syncAngles();render()}
+function zoom(f){cam.zoom=min(40,max(.08,cam.zoom*f));render()}
+const active=new Map();
+cv.oncontextmenu=e=>e.preventDefault();
+cv.onpointerdown=e=>{
+  cv.setPointerCapture(e.pointerId);setSpin(false);active.set(e.pointerId,[e.clientX,e.clientY]);
+};
+cv.onpointermove=e=>{
+  const old=active.get(e.pointerId);if(!old)return;
+  const next=[e.clientX,e.clientY],dx=next[0]-old[0],dy=next[1]-old[1];
+  active.set(e.pointerId,next);
+  if(active.size===2){
+    const [x,y]=Array.from(active).find(v=>v[0]!==e.pointerId)[1];
+    cam.dx+=dx/2;cam.dy+=dy/2;
+    zoom(hypot(next[0]-x,next[1]-y)/max(1,hypot(old[0]-x,old[1]-y)));
+  }else if(e.shiftKey||(e.buttons&6)){cam.dx+=dx;cam.dy+=dy;render()}
+  else rotate(dx*.42,dy*.42);
+};
+cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>active.delete(e.pointerId);
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(exp(-e.deltaY*(e.deltaMode===1?.036:e.ctrlKey?.009:.0016)))},{passive:false});
+cv.ondblclick=reset;
+cv.onkeydown=e=>{
+  const d={ArrowLeft:[-5,0],ArrowRight:[5,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];
+  if(d){e.preventDefault();setSpin(false);rotate(...d)}
+  if(e.key==='Home')reset();
+};
+function save(blob,filename){
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.download=filename;a.href=url;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1200);
+}
+$('obj').onclick=()=>{
+  const parts=['# Dynnikov and Prasolov, arXiv:1606.03497, Definition 9\n'];let chunk='';
+  for(let i=0;i<P.length;i+=3){
+    chunk+='v '+P[i]+' '+P[i+1]+' '+P[i+2]+'\n';
+    if(chunk.length>500000){parts.push(chunk);chunk=''}
+  }
+  for(let i=0;i<M.faces.length;i+=3){
+    if(i%(3*M.fpt)===0)chunk+='g rectangle_'+(1+i/(3*M.fpt))+'\n';
+    chunk+='f '+(M.faces[i]+1)+' '+(M.faces[i+1]+1)+' '+(M.faces[i+2]+1)+'\n';
+    if(chunk.length>500000){parts.push(chunk);chunk=''}
+  }
+  parts.push(chunk);save(new Blob(parts,{type:'text/plain'}),'surface.obj');
+};
+$('png').onclick=()=>{
+  render();const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;
+  const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(cv,0,0);
+  c.toBlob(b=>save(b,'surface.png'));
+};
+function start(){
+  const {rectangles,period,resolution,name,pole}=initial;
+  $('examples').value=name;populate(rectangles,...period,resolution);syncAngles();
+  try{
+    update(diagram(rectangles,...period),resolution,name||'Custom diagram',initial.mesh,pole);
+    initial.mesh=null;
+    new ResizeObserver(render).observe(cv);
+  }catch(e){$('error').textContent=e.message;console.error(e)}
+}
+start();
+</script>
+</body>
+</html>
