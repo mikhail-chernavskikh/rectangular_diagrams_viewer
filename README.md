@@ -1,2 +1,1 @@
-# rectangular_diagrams_viewer
-Draw 3D-realization of rectangular diagrams of surfaces
+https://mikhail-chernavskikh.github.io/rectangular_diagrams_viewer/
